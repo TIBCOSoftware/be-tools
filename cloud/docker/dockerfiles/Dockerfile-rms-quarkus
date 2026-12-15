@@ -1,0 +1,121 @@
+#
+# Copyright (c) 2026. Cloud Software Group, Inc.
+# This file is subject to the license terms contained in the license file that is distributed with this file.
+#
+#
+# BusinessEvents Dockerfile-rms-quarkus
+#
+# RMS image for BE 6.5.0 and above (Quarkus based RMS). It needs an external PostgreSQL and a license.
+# Older BE versions use Dockerfile-rms.
+#
+ARG BE_PRODUCT_VERSION
+ARG BE_SHORT_VERSION
+ARG BE_PRODUCT_IMAGE_VERSION
+ARG JRE_VERSION
+ARG MAVEN_VERSION=3.9.11
+
+FROM docker.io/library/ubuntu:26.04 AS intermediate
+
+ARG BE_PRODUCT_VERSION
+ARG BE_SHORT_VERSION
+ARG BE_PRODUCT_IMAGE_VERSION
+ARG BE_PRODUCT_ADDONS
+ARG BE_PRODUCT_HOTFIX
+ARG JRE_VERSION
+ARG MAVEN_VERSION
+
+LABEL be-intermediate-image=true
+
+RUN apt-get update \
+ && apt-get install -y unzip procps findutils tar curl ca-certificates
+
+COPY lib/*.pm lib/*.py installers/* /home/tibco/be/
+
+ENV TIBCO_HOME=/opt/tibco \
+ BE_HOME=/opt/tibco/be/${BE_SHORT_VERSION} \
+ JRE_VERSION=${JRE_VERSION} \
+ BE_PRODUCT_VERSION=${BE_PRODUCT_VERSION} \
+ COMPONENT=rms
+
+WORKDIR /home/tibco/be
+RUN chmod +x *.pm
+RUN perl -I. -Mbe_docker_install -e "be_docker_install::install_be('$BE_PRODUCT_VERSION','enterprise','$BE_PRODUCT_ADDONS','$BE_PRODUCT_HOTFIX','na','na')" \
+ && rm -rf be_installers *.zip
+
+# RMS builds EARs with Maven (rms.deploy.build.maven-cmd=mvn)
+RUN curl -fsSL -o /tmp/maven.tar.gz https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz \
+ && curl -fsSL -o /tmp/maven.tar.gz.sha512 https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz.sha512 \
+ && echo "$(cut -d' ' -f1 /tmp/maven.tar.gz.sha512)  /tmp/maven.tar.gz" | sha512sum -c - \
+ && mkdir -p /tibco_home/maven \
+ && tar -xzf /tmp/maven.tar.gz -C /tibco_home/maven --strip-components=1 \
+ && rm -f /tmp/maven.tar.gz /tmp/maven.tar.gz.sha512
+
+# Keep only what RMS needs: the BE runtime jars and Studio decision table plugins on the RMS classpath, the RMS
+# product, and the BE maven plugin repository. The installed instance directory becomes the seed of the volume.
+RUN mkdir -p /tibco_home/be/${BE_SHORT_VERSION} /tibco_home/rms-seed /tibco_home/rms-data/be/${BE_SHORT_VERSION} \
+ && cd /opt/tibco/be/${BE_SHORT_VERSION} \
+ && for d in bin lib rms studio maven hotfix eclipse-platform; do [ -e "$d" ] && cp -a "$d" /tibco_home/be/${BE_SHORT_VERSION}/ || true; done \
+ && cp -a /opt/tibco/tibcojre64 /tibco_home/ \
+ && cp -a /opt/tibco/rms-data/be/${BE_SHORT_VERSION}/config /tibco_home/rms-seed/config \
+ && sed -i -E \
+    -e 's|^(%prod\.smallrye\.jwt\.sign\.key=).*|\1__RMS_GENERATE_JWT_SIGN_KEY__|' \
+    -e 's|^(%prod\.mp\.jwt\.verify\.publickey=).*|\1__RMS_GENERATE_JWT_PUBLIC_KEY__|' \
+    -e 's|^(%prod\.rms\.token\.encryption\.key=).*|\1__RMS_GENERATE_TOKEN_ENCRYPTION_KEY__|' \
+    /tibco_home/rms-seed/config/rms-secrets.properties \
+ && grep -c '__RMS_GENERATE_' /tibco_home/rms-seed/config/rms-secrets.properties | grep -qx 3
+
+COPY lib/run-rms.sh /tibco_home/run-rms.sh
+
+RUN chmod +x /tibco_home/run-rms.sh /tibco_home/be/${BE_SHORT_VERSION}/rms/bin/*.sh \
+ && chgrp -R 0 /tibco_home && chmod -R g=u /tibco_home
+
+#Discard intermediate image and just copy the installation to a new image.
+FROM docker.io/library/ubuntu:26.04
+
+ARG BE_PRODUCT_VERSION
+ARG BE_SHORT_VERSION
+ARG BE_PRODUCT_IMAGE_VERSION
+ARG JRE_VERSION
+ARG DEBIAN_FRONTEND=noninteractive
+
+# openssl generates the RMS secrets on first start
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssl ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+COPY --from=intermediate /tibco_home/be /opt/tibco/be
+COPY --from=intermediate /tibco_home/tibcojre64 /opt/tibco/tibcojre64
+COPY --from=intermediate /tibco_home/rms-seed /opt/tibco/rms-seed
+COPY --from=intermediate /tibco_home/rms-data /opt/tibco/rms-data
+COPY --from=intermediate /tibco_home/maven /opt/maven
+COPY --from=intermediate /tibco_home/run-rms.sh /home/tibco/be/run-rms.sh
+
+LABEL "TIBCO BusinessEvents Version"=$BE_PRODUCT_VERSION \
+      "TIBCO BusinessEvents Docker Image Version"=$BE_PRODUCT_IMAGE_VERSION
+
+# RMS_DATA_DIR matches the instance directory the installer substituted into be-rms-server.sh and the properties files.
+# Database: RMS_DB_HOST, RMS_DB_PORT, RMS_DB_NAME, RMS_DB_USER, RMS_DB_SCHEMA, QUARKUS_DATASOURCE_PASSWORD.
+# License: TIB_ACTIVATION (path to a license directory/file or a license server URL).
+ENV TIBCO_HOME=/opt/tibco \
+ BE_HOME=/opt/tibco/be/${BE_SHORT_VERSION} \
+ BE_PRODUCT_VERSION=${BE_PRODUCT_VERSION} \
+ JRE_VERSION=${JRE_VERSION} \
+ JAVA_HOME=/opt/tibco/tibcojre64/${JRE_VERSION} \
+ RMS_DATA_DIR=/opt/tibco/rms-data/be/${BE_SHORT_VERSION} \
+ QUARKUS_HTTP_HOST=0.0.0.0 \
+ COMPONENT=rms \
+ PATH=/opt/maven/bin:${PATH} \
+ JAVA_TOOL_OPTIONS="-Dfile.encoding=UTF8"
+
+RUN ln -s /opt/tibco/be/${BE_SHORT_VERSION} /opt/tibco/be/latest \
+ && mkdir -p ${RMS_DATA_DIR} \
+ && chgrp -R 0 /opt/tibco/rms-data /opt/tibco/rms-seed && chmod -R g=u /opt/tibco/rms-data /opt/tibco/rms-seed
+
+# Instance directory: config (incl. secrets), logs, git repos, workspaces, EARs and builds
+VOLUME /opt/tibco/rms-data/be/${BE_SHORT_VERSION}
+
+# RMS HTTP port
+EXPOSE 8081
+
+WORKDIR /home/tibco/be
+CMD ["./run-rms.sh"]

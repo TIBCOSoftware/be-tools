@@ -110,7 +110,7 @@ VALIDATE_FTL_AS="false"
 
 #Map used to store the BE and it's comapatible JRE version
 declare -a BE_VERSION_AND_JRE_MAP
-BE_VERSION_AND_JRE_MAP=("5.6.0" "1.8.0" "5.6.1" "11" "6.0.0" "11" "6.1.0" "11" "6.1.1" "11" "6.1.2" "11" "6.2.0" "11" "6.2.1" "11" "6.2.2" "11" "6.3.0" "11" "6.3.1" "17" "6.3.2" "17" "6.4.0" "25")
+BE_VERSION_AND_JRE_MAP=("5.6.0" "1.8.0" "5.6.1" "11" "6.0.0" "11" "6.1.0" "11" "6.1.1" "11" "6.1.2" "11" "6.2.0" "11" "6.2.1" "11" "6.2.2" "11" "6.3.0" "11" "6.3.1" "17" "6.3.2" "17" "6.4.0" "25" "6.5.0" "25")
 
 # as legacy related args
 AS_LEG_HOME="na"
@@ -172,7 +172,7 @@ else
         exit 1
     fi
     PERL_UTILITY_IMAGE_NAME="be-perl-utility-$TEMP_FOLDER:v1"
-    docker run --name=mytempcontainer-$TEMP_FOLDER -it docker.io/library/ubuntu:20.04 /bin/bash -c "apt-get update > /dev/null 2>&1 && apt-get install -y unzip > /dev/null 2>&1 && exit" > /dev/null 2>&1 && docker commit mytempcontainer-$TEMP_FOLDER $PERL_UTILITY_IMAGE_NAME > /dev/null 2>&1 && docker rm mytempcontainer-$TEMP_FOLDER > /dev/null 2>&1
+    docker run --name=mytempcontainer-$TEMP_FOLDER -it docker.io/library/ubuntu:26.04 /bin/bash -c "apt-get update > /dev/null 2>&1 && apt-get install -y unzip > /dev/null 2>&1 && exit" > /dev/null 2>&1 && docker commit mytempcontainer-$TEMP_FOLDER $PERL_UTILITY_IMAGE_NAME > /dev/null 2>&1 && docker rm mytempcontainer-$TEMP_FOLDER > /dev/null 2>&1
 fi
 
 # container image size optimize related vars
@@ -630,7 +630,10 @@ if [ "$INSTALLATION_TYPE" = "fromlocal" ]; then
             echo "ERROR: Unable to capture TEA server version from TEA_HOME[$TEA_HOME]. Please check TEA_HOME is set properly in TEA tra file"
             exit 1
         fi
-        ARG_PYTHON_VERSION=python2
+        # TEA scripts of BE 6.4.0 and above run on python3 (python2 is not available on recent Ubuntu LTS)
+        if [ $(echo "${ARG_BE_VERSION//.}") -lt 640 ]; then
+            ARG_PYTHON_VERSION=python2
+        fi
     fi
 
     #get installed jre details
@@ -684,7 +687,10 @@ else
             echo "ERROR: TEA server installer not found in installer location[$ARG_INSTALLER_LOCATION]"
             exit 1
         fi
-        ARG_PYTHON_VERSION=python2
+        # TEA scripts of BE 6.4.0 and above run on python3 (python2 is not available on recent Ubuntu LTS)
+        if [ $(echo "${ARG_BE_VERSION//.}") -lt 640 ]; then
+            ARG_PYTHON_VERSION=python2
+        fi
     fi
 
     # check jresplmnt installer
@@ -722,8 +728,26 @@ if [ "$ARG_USE_OPEN_JDK" == "true" ]; then
     fi
 fi
 
-if [ $(echo "${ARG_BE_VERSION//.}") -ge 620 -a "$IMAGE_NAME" = "$RMS_IMAGE" ]; then
-    DEFAULT_RMS_MODULES="as2,as4,ftl,store,ignite,http,query"
+# BE 6.5.0 and above RMS is a Quarkus application with its own Dockerfile and launcher
+if [ "$IMAGE_NAME" = "$RMS_IMAGE" -a $(echo "${ARG_BE_VERSION//.}") -ge 650 ]; then
+    if [ "$INSTALLATION_TYPE" = "fromlocal" ]; then
+        printf "\nERROR: RMS image for BE 6.5.0 and above can be built only from TIBCO installers. Provide the installers location with -s/--source.\n\n"
+        exit 1
+    fi
+    if [ "$ARG_DOCKER_FILE" = "$DOCKER_FILE" ]; then
+        ARG_DOCKER_FILE="./dockerfiles/Dockerfile-rms-quarkus"
+    fi
+    if [ "$ARG_OPTIMIZE" != "na" -a "$ARG_OPTIMIZE" != "" ]; then
+        printf "\nWARN: Container optimization is not supported for the RMS image of BE 6.5.0 and above. Ignoring --optimize.\n\n"
+        ARG_OPTIMIZE="na"
+    fi
+    if [ "$ARG_APP_LOCATION" != "na" ]; then
+        printf "\nWARN: -a/--app-location is ignored for the RMS image of BE 6.5.0 and above.\n\n"
+    fi
+fi
+
+if [ $(echo "${ARG_BE_VERSION//.}") -ge 620 -a $(echo "${ARG_BE_VERSION//.}") -lt 650 -a "$IMAGE_NAME" = "$RMS_IMAGE" ]; then
+    DEFAULT_RMS_MODULES="as2,as4,ftl,store,ignite,http,query,opentelemetry"
     if [ "$ARG_OPTIMIZE" != "" -a "$ARG_OPTIMIZE" != "na" ]; then
         ARG_OPTIMIZE="$ARG_OPTIMIZE,$DEFAULT_RMS_MODULES"
     else
