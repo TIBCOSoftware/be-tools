@@ -91,7 +91,7 @@ if "!errorlevel!" NEQ "0" (
     for /f "delims=" %%i in ('docker info --format {{.OSType}}') do (
         if "%%i" EQU "linux" (
             set "PERL_UTILITY_IMAGE_NAME=be-perl-utility-!TEMP_FOLDER!:v1"
-            docker run --name=mytempcontainer-!TEMP_FOLDER! -it docker.io/library/ubuntu:20.04 /bin/bash -c "apt-get update > /dev/null 2>&1 && apt-get install -y unzip > /dev/null 2>&1 && exit" > NUL
+            docker run --name=mytempcontainer-!TEMP_FOLDER! -it docker.io/library/ubuntu:26.04 /bin/bash -c "apt-get update > /dev/null 2>&1 && apt-get install -y unzip > /dev/null 2>&1 && exit" > NUL
             docker commit mytempcontainer-!TEMP_FOLDER! !PERL_UTILITY_IMAGE_NAME! > NUL
             docker rm mytempcontainer-!TEMP_FOLDER! > NUL
             for /f "tokens=*" %%i in ('docker run --rm -v .:/app -w /app !PERL_UTILITY_IMAGE_NAME! perl -e "require \"./lib/be_container_optimize.pl\"; print be_container_optimize::get_all_modules_print_friendly()"') do (
@@ -608,7 +608,8 @@ if !INSTALLATION_TYPE! EQU fromlocal (
             echo ERROR: TEA server installer not found in installer location[!ARG_INSTALLER_LOCATION!]
             GOTO END-withError
         )
-        set "ARG_PYTHON_VERSION=python2"
+        REM TEA scripts of BE 6.4.0 and above run on python3 (python2 is not available on recent Ubuntu LTS)
+        if !BE6VAL! LSS 640 set "ARG_PYTHON_VERSION=python2"
     )
 
     REM check openjdk details
@@ -642,8 +643,25 @@ if !BE6VAL! GEQ 600 set "BE6=true"
 if !BE6VAL! LSS 611 set "LESSTHANBE611=true"
 if !BE6VAL! GEQ 620 set "BE620P=true"
 
-if "!BE620P!" EQU "true"  if "!IMAGE_NAME!" EQU "!RMS_IMAGE!" (
-    set "DEFAULT_RMS_MODULES=as2,as4,ftl,store,ignite,http,query"
+REM BE 6.5.0 and above RMS is a Quarkus application with its own Dockerfile; it does not use optimize or FTL/ActiveSpaces
+set "RMS_QUARKUS=false"
+if !BE6VAL! GEQ 650 if "!IMAGE_NAME!" EQU "!RMS_IMAGE!" set "RMS_QUARKUS=true"
+if "!RMS_QUARKUS!" EQU "true" (
+    if !INSTALLATION_TYPE! EQU fromlocal (
+        echo ERROR: RMS image for BE 6.5.0 and above can only be built from installers. Provide the installers location using -s/--source.
+        GOTO END-withError
+    )
+    if "!ARG_INSTALLERS_PLATFORM!" NEQ "win" (
+        echo ERROR: build_image.bat builds the RMS image for BE 6.5.0 and above only from Windows installers. Use build_image.sh for the Linux RMS image.
+        GOTO END-withError
+    )
+    if "!ARG_OPTIMIZE!" NEQ "na" echo WARN: --optimize is ignored for the RMS image of BE 6.5.0 and above.
+    set "ARG_OPTIMIZE=na"
+    if "!ARG_DOCKER_FILE!" EQU ".\dockerfiles\Dockerfile-rms.win" set "ARG_DOCKER_FILE=.\dockerfiles\Dockerfile-rms-quarkus.win"
+)
+
+if "!BE620P!" EQU "true"  if "!IMAGE_NAME!" EQU "!RMS_IMAGE!" if "!RMS_QUARKUS!" NEQ "true" (
+    set "DEFAULT_RMS_MODULES=as2,as4,ftl,store,ignite,http,query,opentelemetry"
     if "!ARG_OPTIMIZE!" NEQ "na" (
         if "!ARG_OPTIMIZE!" NEQ "" (
             set "ARG_OPTIMIZE=!ARG_OPTIMIZE!,!DEFAULT_RMS_MODULES!"

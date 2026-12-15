@@ -1,0 +1,79 @@
+#
+# Copyright (c) 2026. Cloud Software Group, Inc.
+# This file is subject to the license terms contained in the license file that is distributed with this file.
+#
+# TIBCO BusinessEvents RMS Dockerfile for Windows Platform (BE 6.5.0 and above, Quarkus based RMS) - Dockerfile-rms-quarkus.win
+#
+# RMS needs an external PostgreSQL; see lib/run-rms.bat for the environment variables it reads.
+
+FROM mcr.microsoft.com/windows/servercore:ltsc2022 AS intermediate
+
+MAINTAINER Tibco BusinessEvents Engineering Team
+
+ARG BE_PRODUCT_VERSION
+ARG BE_SHORT_VERSION
+ARG BE_PRODUCT_IMAGE_VERSION
+ARG BE_PRODUCT_ADDONS
+ARG BE_PRODUCT_HOTFIX
+ARG JRE_VERSION
+
+LABEL be-intermediate-image=true
+
+ENV \
+    TIBCO_HOME=c:/tibco \
+    BE_HOME=c:/tibco/be/${BE_SHORT_VERSION} \
+    BE_SHORT_VERSION=${BE_SHORT_VERSION} \
+    JRE_VERSION=${JRE_VERSION} \
+    BE_PRODUCT_VERSION=${BE_PRODUCT_VERSION} \
+    COMPONENT=rms
+
+RUN mkdir "c:\working\installer" "c:\tibco\be" "c:\_tibco\be"
+
+# installers, the install script and the entrypoint
+COPY lib/be_docker_install_rms_quarkus.bat lib/prepare_rms_quarkus.ps1 installers/* c:\\working/
+COPY lib/run-rms.bat c:\\_tibco\\be/
+
+RUN "c:\working\be_docker_install_rms_quarkus.bat"
+
+FROM mcr.microsoft.com/windows/servercore:ltsc2022
+
+MAINTAINER Tibco BusinessEvents Engineering Team
+
+ARG BE_PRODUCT_VERSION
+ARG BE_SHORT_VERSION
+ARG BE_PRODUCT_IMAGE_VERSION
+ARG JRE_VERSION
+ARG MAVEN_VERSION=3.9.11
+
+LABEL \
+    TIBCO BusinessEvents Version ${BE_PRODUCT_VERSION} \
+    TIBCO BusinessEvents Docker Image Version ${BE_PRODUCT_IMAGE_VERSION}
+
+# RMS_DATA_DIR is the instance directory (config incl. secrets, logs, git repositories, workspaces, EARs and builds).
+# Mount a volume on c:\tibco\rms-data to keep it across restarts. run-rms.bat seeds it on first start.
+ENV \
+    TIBCO_HOME=c:/tibco \
+    BE_HOME=c:/tibco/be/${BE_SHORT_VERSION} \
+    BE_SHORT_VERSION=${BE_SHORT_VERSION} \
+    BE_PRODUCT_VERSION=${BE_PRODUCT_VERSION} \
+    JRE_VERSION=${JRE_VERSION} \
+    RMS_JAVA_HOME=c:/tibco/tibcojre64/${JRE_VERSION} \
+    RMS_DATA_DIR=c:/tibco/rms-data/be/${BE_SHORT_VERSION} \
+    RMS_SEED_DIR=c:/tibco/rms-seed \
+    QUARKUS_HTTP_HOST=0.0.0.0 \
+    COMPONENT=rms \
+    JAVA_TOOL_OPTIONS="-Dfile.encoding=UTF8"
+
+COPY --from=intermediate c:\\_tibco c:\\tibco
+
+# RMS forks Maven for EAR builds and deploy (rms.deploy.build.maven-cmd=mvn); run-rms.bat puts c:\maven\bin on PATH.
+COPY lib/install_maven.ps1 c:\\install_maven.ps1
+RUN powershell -NoProfile -ExecutionPolicy Bypass -File c:\install_maven.ps1 && del c:\install_maven.ps1
+
+VOLUME "c:\tibco\rms-data"
+
+# RMS HTTP port
+EXPOSE 8081
+
+WORKDIR "c:\tibco\be"
+CMD ["run-rms.bat"]

@@ -6,7 +6,7 @@
 # TIBCO BusinessEvents RMS Dockerfile For Windows Platform - Dockerfile-rms.win
 #
 
-FROM mcr.microsoft.com/windows/servercore:ltsc2019 AS intermediate
+FROM mcr.microsoft.com/windows/servercore:ltsc2022 AS intermediate
 
 MAINTAINER Tibco BusinessEvents Engineering Team
 
@@ -64,7 +64,7 @@ COPY app/* "c:\_tibco\be\ext/"
 
 RUN "c:\working\be_docker_install.bat"
 
-FROM mcr.microsoft.com/windows/servercore:ltsc2019
+FROM mcr.microsoft.com/windows/servercore:ltsc2022
 
 MAINTAINER Tibco BusinessEvents Engineering Team
 

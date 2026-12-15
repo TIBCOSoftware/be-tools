@@ -48,7 +48,10 @@ GOTO :EOF
 
     REM check for FTL and AS4 only when BE version is > 6.1.1 if app is rms
     if "!IMAGE_NAME!" EQU "!RMS_IMAGE!" (
-        if !BE6VAL! GEQ 611 (
+        if !BE6VAL! GEQ 650 (
+            REM the Quarkus RMS of BE 6.5.0 and above uses neither FTL nor ActiveSpaces
+            SET "VALIDATE_FTL_AS=false"
+        ) else if !BE6VAL! GEQ 611 (
             SET "VALIDATE_FTL_AS=true"
         ) else (
             SET "VALIDATE_FTL_AS=false"

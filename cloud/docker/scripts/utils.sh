@@ -61,7 +61,10 @@ validateFTLandAS()
 
     # check for FTL and AS4 only when BE version is > 6.1.1 if app is rms
     if [ "$IMAGE_NAME" = "$RMS_IMAGE" ]; then
-        if [ $(echo "${ARG_BE_VERSION//.}") -ge 611 ]; then
+        # BE 6.5.0 and above RMS is a Quarkus application that does not use FTL or Activespaces
+        if [ $(echo "${ARG_BE_VERSION//.}") -ge 650 ]; then
+            VALIDATE_FTL_AS="false"
+        elif [ $(echo "${ARG_BE_VERSION//.}") -ge 611 ]; then
             VALIDATE_FTL_AS="true"
         else
             VALIDATE_FTL_AS="false"
