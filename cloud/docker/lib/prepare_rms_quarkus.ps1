@@ -17,9 +17,27 @@ foreach ($d in 'bin', 'lib', 'rms', 'studio', 'maven', 'hotfix', 'eclipse-platfo
     if (Test-Path "$beSrc\$d") { Copy-Item -Path "$beSrc\$d" -Destination $beDst -Recurse }
 }
 
-$jre = "c:\tibco\tibcojre64\$($env:JRE_VERSION)"
-if (-not (Test-Path "$jre\bin\java.exe")) { throw "Bundled JRE not found at $jre" }
-Copy-Item -Path 'c:\tibco\tibcojre64' -Destination $dst -Recurse
+# JVM: the bundled tibcojre64, or the OpenJDK archive placed next to the installers (-o/--openjdk), in which case it is
+# staged as c:\tibco\openjdk\<jre version> like the other images do.
+$jdkFile = $env:OPEN_JDK_FILENAME
+$useOpenJdk = $jdkFile -and ($jdkFile -ne 'na')
+if ($useOpenJdk) {
+    $jdkArchive = "c:\working\$jdkFile"
+    if (-not (Test-Path $jdkArchive)) { throw "OpenJDK archive not found at $jdkArchive" }
+    $jdkTmp = 'c:\working\openjdk-extract'
+    Expand-Archive -Path $jdkArchive -DestinationPath $jdkTmp -Force
+    $jdkRoot = Get-ChildItem -Path $jdkTmp -Directory | Select-Object -First 1
+    if (-not $jdkRoot) { throw "No JDK directory found in $jdkFile" }
+    $jdkDst = "$dst\openjdk\$($env:JRE_VERSION)"
+    New-Item -ItemType Directory -Force -Path $jdkDst | Out-Null
+    Move-Item -Path "$($jdkRoot.FullName)\*" -Destination $jdkDst
+    if (-not (Test-Path "$jdkDst\bin\java.exe")) { throw "OpenJDK java.exe not found at $jdkDst" }
+    Remove-Item -Recurse -Force $jdkTmp, $jdkArchive
+} else {
+    $jre = "c:\tibco\tibcojre64\$($env:JRE_VERSION)"
+    if (-not (Test-Path "$jre\bin\java.exe")) { throw "Bundled JRE not found at $jre" }
+    Copy-Item -Path 'c:\tibco\tibcojre64' -Destination $dst -Recurse
+}
 
 # The installer writes the instance directory (config, logs, ...) at the instance location it was given.
 $inst = @($env:RMS_DATA_DIR, "c:\tibco\rms-data\be\$short", 'c:\tibco\rms-data') |
@@ -38,6 +56,16 @@ if ($inst) {
     Write-Host "WARN: no installer-written RMS instance directory found, seeding from the RMS product templates."
     if (-not (Test-Path "$beSrc\rms\config")) { throw "No RMS configuration found under $beSrc\rms\config" }
     Copy-Item -Path "$beSrc\rms\config" -Destination $seedCfg -Recurse
+}
+
+if ($useOpenJdk) {
+    # Installer-written scripts and properties reference tibcojre64; point them at the OpenJDK directory.
+    Get-ChildItem -Path $beDst, $seedCfg -Recurse -File -Include *.bat, *.cmd, *.tra, *.properties, *.ps1 |
+        Where-Object { Select-String -Path $_.FullName -SimpleMatch 'tibcojre64' -Quiet } |
+        ForEach-Object {
+            $c = [System.IO.File]::ReadAllText($_.FullName)
+            [System.IO.File]::WriteAllText($_.FullName, $c.Replace('tibcojre64', 'openjdk'))
+        }
 }
 
 # Keys generated while installing must not be baked into the image: put the template tokens back, every container
