@@ -738,7 +738,7 @@ if [ "$IMAGE_NAME" = "$RMS_IMAGE" -a $(echo "${ARG_BE_VERSION//.}") -ge 650 ]; t
         ARG_DOCKER_FILE="./dockerfiles/Dockerfile-rms-quarkus"
     fi
     if [ "$ARG_OPTIMIZE" != "na" -a "$ARG_OPTIMIZE" != "" ]; then
-        printf "\nWARN: Container optimization is not supported for the RMS image of BE 6.5.0 and above. Ignoring --optimize.\n\n"
+        printf "\nWARN: Container optimization is not applicable for the RMS image of BE 6.5.0 and above. Ignoring --optimize.\n\n"
         ARG_OPTIMIZE="na"
     fi
     if [ "$ARG_APP_LOCATION" != "na" ]; then
