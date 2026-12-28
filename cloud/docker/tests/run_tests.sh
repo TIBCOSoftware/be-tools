@@ -22,7 +22,7 @@ ARG_TRA_FILENAME=bin\\/be-engine.tra
 
 ## local variables
 TEMP_FOLDER="tmp_$RANDOM"
-FIXED_TESTCASES="be.yaml,be-rms.yaml,be-teagent.yaml,as.yaml,aslegacy.yaml,ftl.yaml,hawk.yaml,tea.yaml,consulgv.yaml,httpgv.yaml"
+FIXED_TESTCASES="be.yaml,be-rms.yaml,be-rms-quarkus.yaml,be-teagent.yaml,as.yaml,aslegacy.yaml,ftl.yaml,hawk.yaml,tea.yaml,consulgv.yaml,httpgv.yaml"
 
 ## usage
 if [ -z "${USAGE}" ]; then
@@ -171,8 +171,13 @@ SED_EXP=''
 if [ $ARG_BE_SHORT_VERSION != na ]; then
   echo "INFO: be version:          [${ARG_BE_SHORT_VERSION}]"
   if [ $ARG_IMAGE_TYPE = rms ]; then
-    CONFIG_FILE_ARGS+=" --config /test/${TEMP_FOLDER}/be-rms.yaml "
-    ARG_TRA_FILENAME=rms\\/bin\\/be-rms.tra
+    # BE 6.5 and above ships a Quarkus RMS (no be-rms.tra), tested with its own testcase
+    if [ "$(printf '%s\n6.5\n' "$ARG_BE_SHORT_VERSION" | sort -V | head -n1)" = "6.5" ]; then
+      CONFIG_FILE_ARGS+=" --config /test/${TEMP_FOLDER}/be-rms-quarkus.yaml "
+    else
+      CONFIG_FILE_ARGS+=" --config /test/${TEMP_FOLDER}/be-rms.yaml "
+      ARG_TRA_FILENAME=rms\\/bin\\/be-rms.tra
+    fi
   elif [ $ARG_IMAGE_TYPE = teagent ]; then
     CONFIG_FILE_ARGS+=" --config /test/${TEMP_FOLDER}/be-teagent.yaml "
     ARG_TRA_FILENAME=teagent\\/bin\\/be-teagent.tra
@@ -269,7 +274,8 @@ for f in $FILES ; do
 done
 
 ## docker test command
-docker run -i --rm \
+# MSYS_NO_PATHCONV stops Git Bash on Windows from rewriting the /var/run/docker.sock mount into a Windows path
+MSYS_NO_PATHCONV=1 docker run -i --rm \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v ${PWD}:/test gcr.io/gcp-runtimes/container-structure-test:v1.9.1 \
     test \

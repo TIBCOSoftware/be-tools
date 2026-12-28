@@ -170,14 +170,17 @@ sub install_be {
   #add Default LD_LIBRARY_PATH
   appendTraToken($parsedTraLoc,$VALUE_LD_LIB_PATH,$REGEX_LD_LIB_PATH);
   
-  #replace TRA CUSTOM CP Path token for RMS
-  replaceTraToken($parsedRMSTraLoc,$VALUE_CUSTOM_CP,$REGEX_CUSTOM_CP);
-  
-  #allow JMX port for RMS
-  allowJmxPortForRms($parsedRMSTraLoc,$VALUE_JMX_PORT,$REGEX_JMX_PORT);
-  
-  #add Default LD_LIBRARY_PATH for RMS
-  appendTraToken($parsedRMSTraLoc,$VALUE_LD_LIB_PATH,$REGEX_LD_LIB_PATH);
+  #RMS in BE 6.5.0 and above is a Quarkus application without be-rms.tra
+  if (-e $parsedRMSTraLoc) {
+    #replace TRA CUSTOM CP Path token for RMS
+    replaceTraToken($parsedRMSTraLoc,$VALUE_CUSTOM_CP,$REGEX_CUSTOM_CP);
+
+    #allow JMX port for RMS
+    allowJmxPortForRms($parsedRMSTraLoc,$VALUE_JMX_PORT,$REGEX_JMX_PORT);
+
+    #add Default LD_LIBRARY_PATH for RMS
+    appendTraToken($parsedRMSTraLoc,$VALUE_LD_LIB_PATH,$REGEX_LD_LIB_PATH);
+  }
    
   print "\nINFO:Installing BusinessEvents $arg_beVersion...DONE\n\n";
   

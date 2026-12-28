@@ -1,0 +1,60 @@
+#
+# Copyright (c) 2019-2020. TIBCO Software Inc.
+# This file is subject to the license terms contained in the license file that is distributed with this file.
+#
+# Container structure tests for the Quarkus RMS image (BE 6.5.0 and above)
+schemaVersion: '2.0.0'
+metadataTest:
+  env:
+    - key: TIBCO_HOME
+      value: /opt/tibco
+    - key: BE_HOME
+      value: /opt/tibco/be/BE_SHORT_VERSION
+    - key: RMS_DATA_DIR
+      value: /opt/tibco/rms-data/be/BE_SHORT_VERSION
+    - key: COMPONENT
+      value: rms
+  exposedPorts: ["8081"]
+  volumes: ["/opt/tibco/rms-data/be/BE_SHORT_VERSION"]
+  cmd: ["./run-rms.sh"]
+fileExistenceTests:
+  - name: 'BE Path'
+    path: '/opt/tibco/be/BE_SHORT_VERSION/'
+    shouldExist: true
+  - name: 'RMS server jar'
+    path: '/opt/tibco/be/BE_SHORT_VERSION/rms/lib/be-rms.jar'
+    shouldExist: true
+  - name: 'RMS server launcher'
+    path: '/opt/tibco/be/BE_SHORT_VERSION/rms/bin/be-rms-server.sh'
+    shouldExist: true
+  - name: 'RMS entrypoint'
+    path: '/home/tibco/be/run-rms.sh'
+    shouldExist: true
+  - name: 'RMS seed config'
+    path: '/opt/tibco/rms-seed/config/application-prod.properties'
+    shouldExist: true
+  - name: 'RMS seed secrets'
+    path: '/opt/tibco/rms-seed/config/rms-secrets.properties'
+    shouldExist: true
+  - name: 'Maven'
+    path: '/opt/maven/bin/mvn'
+    shouldExist: true
+  - name: 'JAVA Home'
+    path: '/opt/tibco/JAVA_HOME_DIR_NAME/$JRE_VERSION'
+    shouldExist: true
+  - name: 'No legacy RMS TRA file'
+    path: '/opt/tibco/be/BE_SHORT_VERSION/rms/bin/be-rms.tra'
+    shouldExist: false
+fileContentTests:
+  - name: 'Seed secrets are generated per container, not baked into the image'
+    path: '/opt/tibco/rms-seed/config/rms-secrets.properties'
+    expectedContents: ['__RMS_GENERATE_JWT_SIGN_KEY__', '__RMS_GENERATE_JWT_PUBLIC_KEY__', '__RMS_GENERATE_TOKEN_ENCRYPTION_KEY__']
+commandTests:
+  - name: 'Maven runs'
+    command: 'mvn'
+    args: ['-v']
+    expectedOutput: ['Apache Maven']
+  - name: 'Java runs'
+    command: '/opt/tibco/JAVA_HOME_DIR_NAME/$JRE_VERSION/bin/java'
+    args: ['-version']
+    expectedError: ['version']
