@@ -42,6 +42,8 @@ generate_secrets() {
     local tmp priv pub enc
     log "INFO: Generating RMS JWT key pair and token encryption key."
     umask 077
+    # the seed copy keeps the template permissions (usually 0644); sed -i preserves them, so restrict before writing keys
+    chmod 600 "$RMS_SECRETS_FILE" || die "Cannot restrict the permissions of [$RMS_SECRETS_FILE]."
     tmp="$(mktemp -d)"
     openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$tmp/p.pem" 2>/dev/null || die "openssl failed to generate the JWT key."
     openssl rsa -in "$tmp/p.pem" -pubout -out "$tmp/pub.pem" 2>/dev/null || die "openssl failed to derive the JWT public key."

@@ -46,8 +46,8 @@ if not exist "%RMS_SECRETS_FILE%" (
 	exit /b 1
 )
 
-:: generate the secrets while the template key tokens are still in the secrets file
-findstr /C:"@@RMS_JWT_SIGN_KEY_BASE64_DER@@" "%RMS_SECRETS_FILE%" > NUL
+:: generate the secrets while any of the three template key tokens is still in the secrets file (findstr /C matches any)
+findstr /C:"@@RMS_JWT_SIGN_KEY_BASE64_DER@@" /C:"@@RMS_JWT_PUBLIC_KEY_BASE64_DER@@" /C:"@@RMS_TOKEN_ENCRYPTION_KEY_BASE64@@" "%RMS_SECRETS_FILE%" > NUL
 if not errorlevel 1 (
 	echo INFO: Generating RMS JWT key pair and token encryption key.
 	call "%BE_HOME%\rms\bin\be-rms-server.bat" init

@@ -61,6 +61,7 @@ ENV \
     BE_PRODUCT_VERSION=${BE_PRODUCT_VERSION} \
     JRE_VERSION=${JRE_VERSION} \
     RMS_JAVA_HOME=c:/tibco/${JAVA_HOME_DIR_NAME}/${JRE_VERSION} \
+    JAVA_HOME=c:/tibco/${JAVA_HOME_DIR_NAME}/${JRE_VERSION} \
     RMS_DATA_DIR=c:/tibco/rms-data/be/${BE_SHORT_VERSION} \
     RMS_SEED_DIR=c:/tibco/rms-seed \
     QUARKUS_HTTP_HOST=0.0.0.0 \
