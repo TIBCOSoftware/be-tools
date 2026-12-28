@@ -288,6 +288,7 @@ sub get_modules_from_ear{
     }
 
     foreach my $cf (@channelfiles) {
+        $cf =~ s/[\r\n]+\z//;
         $CHANNEL_DATA = read_file($cf);
         my @channelName = $CHANNEL_DATA =~ /driverTypeName="(.*?)"/;
         if ((@channelName[0] ne "")) {
