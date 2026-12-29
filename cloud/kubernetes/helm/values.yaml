@@ -329,8 +329,8 @@ persistence:
 
 # Used only when rmsDeployment is true and beShortVersion is 6.5 or above. The RMS image of BE 6.5.0 contains both RMS (Quarkus
 # application, port 8081) and WebStudio (browser IDE, port 3000). The chart deploys them as two Deployments of the same `image`
-# and mounts the same RMS instance directory volume (<release>-rms-data) in both: RMS checks projects out under
-# <instance>/data/workspaces/<user>/<project> and WebStudio opens them from the same path.
+# and shares the RMS instance directory volume (<release>-rms-data): RMS mounts all of it, WebStudio only its data subdirectory (RMS's config
+# directory holds secret keys). RMS checks projects out under <instance>/data/workspaces/<user>/<project> and WebStudio opens them from the same path.
 # Needs persistence.scSupportsReadWriteMany=true (see the persistence section). The agents section is not used in this mode.
 rms:
   replicas: 1                      # Keep 1: the instance directory (git repositories, workspaces, builds) is not shared by several RMS servers
@@ -342,8 +342,8 @@ rms:
   db:
     host:                          # RMS_DB_HOST
     port: 5432                     # RMS_DB_PORT
-    name: rms                      # RMS_DB_NAME
-    user: rms                      # RMS_DB_USER
+    name:                          # RMS_DB_NAME (default: postgresql.auth.database when postgresql.enabled, otherwise rms)
+    user:                          # RMS_DB_USER (default: postgresql.auth.username when postgresql.enabled, otherwise rms)
     schema:                        # RMS_DB_SCHEMA
     passwordSecret:                # Secret holding the DB password. It is passed as QUARKUS_DATASOURCE_PASSWORD
       name:

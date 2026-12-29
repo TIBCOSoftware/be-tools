@@ -5,7 +5,8 @@
 {{- /*
   BE 6.5.0 and above RMS deployment: RMS (Quarkus, port 8081) and WebStudio (Theia browser IDE, port 3000) are two
   Deployments of the same container image. They share the RMS instance directory volume (<release>-rms-data): RMS checks
-  projects out under <instance>/data/workspaces/<user>/<project> and WebStudio opens them from the same path.
+  projects out under <instance>/data/workspaces/<user>/<project> and WebStudio opens them from the same path. WebStudio mounts only the
+  data subdirectory of the volume, so it cannot read RMS's config directory (rms-secrets.properties).
 */}}
 {{- $rmsName := printf "%s-rms" .Release.Name }}
 {{- $wsName := printf "%s-webstudio" .Release.Name }}
@@ -17,7 +18,7 @@ kind: Deployment
 metadata:
   name: {{ $rmsName }}
 spec:
-  replicas: {{ .Values.rms.replicas | default 1 }}
+  replicas: {{ .Values.rms.replicas }}
   strategy:
     type: Recreate
   selector:
@@ -47,8 +48,8 @@ spec:
         {{- $pg := .Values.postgresql.enabled }}
         {{- $db := .Values.rms.db }}
         {{- $dbHost := $db.host | default (ternary (printf "%s-postgresql" .Release.Name) "" $pg) }}
-        {{- $dbName := $db.name | default (ternary .Values.postgresql.auth.database "" $pg) }}
-        {{- $dbUser := $db.user | default (ternary .Values.postgresql.auth.username "" $pg) }}
+        {{- $dbName := $db.name | default (ternary .Values.postgresql.auth.database "rms" $pg) }}
+        {{- $dbUser := $db.user | default (ternary .Values.postgresql.auth.username "rms" $pg) }}
         {{- $dbPwdName := "" }}
         {{- $dbPwdKey := "password" }}
         {{- if and $db.passwordSecret $db.passwordSecret.name }}
@@ -155,7 +156,7 @@ kind: Deployment
 metadata:
   name: {{ $wsName }}
 spec:
-  replicas: {{ .Values.webstudio.replicas | default 1 }}
+  replicas: {{ .Values.webstudio.replicas }}
   strategy:
     type: Recreate
   selector:
@@ -195,8 +196,11 @@ spec:
 {{ include "bechart.rmsQuarkus.probes" (dict "Values" $.Values "port" $wsPort) | trim | indent 8 }}
 {{ include "bechart.resourceLimits" .Values.webstudio | trim | indent 8 }}
         volumeMounts:
+        # Only the data subdirectory (git repositories, workspaces, builds) is shared. The RMS config directory holds rms-secrets.properties
+        # (JWT signing and token encryption keys), which must not be reachable from a WebStudio session.
         - name: rms-data
-          mountPath: {{ $dataDir }}
+          mountPath: {{ $dataDir }}/data
+          subPath: data
         - name: workspace
           mountPath: /workspace
         - name: webstudio-home
