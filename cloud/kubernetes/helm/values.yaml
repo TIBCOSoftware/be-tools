@@ -420,7 +420,7 @@ postgresql:
   primary:
     extraEnvVars:
       - name: POSTGRES_DB     # the official image creates this database on first start (the chart only sets POSTGRES_DATABASE)
-        value: rms            # keep the same as auth.database
+        value: "{{ .Values.auth.database }}"   # rendered by the postgresql chart, so it always follows auth.database
     podSecurityContext:
       fsGroup: 999
     containerSecurityContext:

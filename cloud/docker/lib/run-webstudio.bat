@@ -5,10 +5,13 @@
 @rem Starts WebStudio (the Theia based browser IDE) that is shipped in the RMS container image for BE 6.5.0 and above on Windows.
 @rem
 @rem Run it from the RMS image instead of the default entrypoint (run-rms.bat), for example:
-@rem   docker run -p 3000:3000 -e BE_RMS_SERVER_URL=http://rms:8081 -v <DATA_DIRECTORY>:c:\tibco\rms-data be-rms:6.5.0 run-webstudio.bat
+@rem   docker run -p 3000:3000 -e BE_RMS_SERVER_URL=http://rms:8081 -v <DATA_DIRECTORY>\data:c:\tibco\rms-data\data be-rms:6.5.0 run-webstudio.bat
+@rem   (<DATA_DIRECTORY> is the host folder that is the RMS instance directory %RMS_DATA_DIR% of the RMS container)
 @rem
 @rem WebStudio opens the projects RMS checks out under <instance>\data\workspaces\<user>\<project>, so it must mount the
-@rem same RMS instance directory (%RMS_DATA_DIR%) as the RMS container.
+@rem data subdirectory of the RMS instance directory as the RMS container. Do not mount the whole instance directory: its
+@rem config subdirectory holds rms-secrets.properties (JWT signing and token encryption keys), which a WebStudio session
+@rem (it has a terminal) could read.
 @rem
 @rem Settings (environment variables):
 @rem   BE_RMS_SERVER_URL      RMS server URL, for example http://rms:8081 (required to work with RMS projects)

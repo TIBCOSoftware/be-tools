@@ -105,8 +105,8 @@ spec:
         {{- /* tra.java.property.TIB_ACTIVATION (values.yaml example) is a legacy property that the Quarkus RMS ignores; use rms.license */}}
         {{- range $envKey, $envVal := .Values.envVars }}
         {{- if ne $envKey "tra.java.property.TIB_ACTIVATION" }}
-        - name: "{{ $envKey }}"
-          value: "{{ $envVal }}"
+        - name: {{ $envKey | quote }}
+          value: {{ $envVal | quote }}
         {{- end }}
         {{- end }}
 {{ include "bechart.rmsQuarkus.probes" (dict "Values" $.Values "port" $rmsPort) | trim | indent 8 }}
@@ -190,8 +190,8 @@ spec:
         - name: BE_RMS_SERVER_URL
           value: "http://{{ $rmsName }}:{{ $rmsPort }}"
         {{- range $envKey, $envVal := .Values.webstudio.envVars }}
-        - name: "{{ $envKey }}"
-          value: "{{ $envVal }}"
+        - name: {{ $envKey | quote }}
+          value: {{ $envVal | quote }}
         {{- end }}
 {{ include "bechart.rmsQuarkus.probes" (dict "Values" $.Values "port" $wsPort) | trim | indent 8 }}
 {{ include "bechart.resourceLimits" .Values.webstudio | trim | indent 8 }}
