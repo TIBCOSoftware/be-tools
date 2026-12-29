@@ -1,3 +1,4 @@
+{{- if not (include "bechart.rmsQuarkus" .) }}
 {{- range $i, $agent := .Values.agents }}
 {{- range $j, $e := until (int $agent.replicas) }}
 {{- $ssName := (printf "%s-%s" $.Release.Name $agent.name) }}
@@ -14,5 +15,6 @@ spec:
     - port: 5555
       protocol: TCP
 ---
+{{- end }}
 {{- end }}
 {{- end }}

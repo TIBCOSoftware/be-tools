@@ -14,7 +14,7 @@ metadataTest:
       value: /opt/tibco/rms-data/be/BE_SHORT_VERSION
     - key: COMPONENT
       value: rms
-  exposedPorts: ["8081"]
+  exposedPorts: ["8081","3000"]
   volumes: ["/opt/tibco/rms-data/be/BE_SHORT_VERSION"]
   cmd: ["./run-rms.sh"]
 fileExistenceTests:
@@ -29,6 +29,12 @@ fileExistenceTests:
     shouldExist: true
   - name: 'RMS entrypoint'
     path: '/home/tibco/be/run-rms.sh'
+    shouldExist: true
+  - name: 'WebStudio launcher'
+    path: '/opt/tibco/be/BE_SHORT_VERSION/webstudio/bin/webstudio'
+    shouldExist: true
+  - name: 'WebStudio start script'
+    path: '/home/tibco/be/run-webstudio.sh'
     shouldExist: true
   - name: 'RMS seed config'
     path: '/opt/tibco/rms-seed/config/application-prod.properties'

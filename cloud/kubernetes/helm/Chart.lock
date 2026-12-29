@@ -2,11 +2,14 @@ dependencies:
 - name: mysql
   repository: https://charts.bitnami.com/bitnami
   version: 9.4.8
+- name: postgresql
+  repository: https://charts.bitnami.com/bitnami
+  version: 16.2.1
 - name: influxdb
   repository: https://helm.influxdata.com/
   version: 4.8.4
 - name: grafana
   repository: https://grafana.github.io/helm-charts
   version: 6.1.14
-digest: sha256:ed0c587d6d654251742ec1568be864f926d819fcd7ac7c4fd49f5a3b673da9ae
-generated: "2023-02-09T07:41:37.74970632+05:30"
+digest: sha256:60141c6bf0d688067f9a9bbcc4faaf912e62c4614c4cecf1714daad019a221b6
+generated: "2026-12-29T12:54:47.385444552Z"

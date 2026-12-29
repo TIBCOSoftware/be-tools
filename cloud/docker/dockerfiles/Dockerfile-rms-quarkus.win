@@ -32,7 +32,7 @@ RUN mkdir "c:\working\installer" "c:\tibco\be" "c:\_tibco\be"
 
 # installers, the install script and the entrypoint
 COPY lib/be_docker_install_rms_quarkus.bat lib/prepare_rms_quarkus.ps1 installers/* c:\\working/
-COPY lib/run-rms.bat c:\\_tibco\\be/
+COPY lib/run-rms.bat lib/run-webstudio.bat c:\\_tibco\\be/
 
 RUN "c:\working\be_docker_install_rms_quarkus.bat"
 
@@ -76,8 +76,8 @@ RUN powershell -NoProfile -ExecutionPolicy Bypass -File c:\install_maven.ps1 && 
 
 VOLUME "c:\tibco\rms-data"
 
-# RMS HTTP port
-EXPOSE 8081
+# RMS HTTP port and WebStudio port (WebStudio is started with run-webstudio.bat instead of the default run-rms.bat)
+EXPOSE 8081 3000
 
 WORKDIR "c:\tibco\be"
 CMD ["run-rms.bat"]

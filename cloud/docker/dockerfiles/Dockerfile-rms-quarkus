@@ -58,11 +58,11 @@ RUN curl -fsSL -o /tmp/maven.tar.gz https://archive.apache.org/dist/maven/maven-
  && tar -xzf /tmp/maven.tar.gz -C /tibco_home/maven --strip-components=1 \
  && rm -f /tmp/maven.tar.gz /tmp/maven.tar.gz.sha512
 
-# Keep only what RMS needs: the BE runtime jars and Studio decision table plugins on the RMS classpath, the RMS
-# product, and the BE maven plugin repository. The installed instance directory becomes the seed of the volume.
+# Keep only what RMS and WebStudio need: the BE runtime jars and Studio decision table plugins on the RMS classpath, the RMS
+# product, WebStudio (the Theia based browser IDE) and the BE maven plugin repository. The installed instance directory becomes the seed of the volume.
 RUN mkdir -p /tibco_home/be/${BE_SHORT_VERSION} /tibco_home/rms-seed /tibco_home/rms-data/be/${BE_SHORT_VERSION} \
  && cd /opt/tibco/be/${BE_SHORT_VERSION} \
- && for d in bin lib rms studio maven hotfix eclipse-platform; do [ -e "$d" ] && cp -a "$d" /tibco_home/be/${BE_SHORT_VERSION}/ || true; done \
+ && for d in bin lib rms webstudio studio maven hotfix eclipse-platform; do [ -e "$d" ] && cp -a "$d" /tibco_home/be/${BE_SHORT_VERSION}/ || true; done \
  && cp -a /opt/tibco/rms-data/be/${BE_SHORT_VERSION}/config /tibco_home/rms-seed/config \
  && if [ -n "${OPEN_JDK_FILENAME}" ] && [ "${OPEN_JDK_FILENAME}" != "na" ]; then \
       cp -a /opt/tibco/openjdk /tibco_home/ \
@@ -77,9 +77,9 @@ RUN mkdir -p /tibco_home/be/${BE_SHORT_VERSION} /tibco_home/rms-seed /tibco_home
     /tibco_home/rms-seed/config/rms-secrets.properties \
  && grep -c '__RMS_GENERATE_' /tibco_home/rms-seed/config/rms-secrets.properties | grep -qx 3
 
-COPY lib/run-rms.sh /tibco_home/run-rms.sh
+COPY lib/run-rms.sh lib/run-webstudio.sh /tibco_home/
 
-RUN chmod +x /tibco_home/run-rms.sh /tibco_home/be/${BE_SHORT_VERSION}/rms/bin/*.sh \
+RUN chmod +x /tibco_home/run-rms.sh /tibco_home/run-webstudio.sh /tibco_home/be/${BE_SHORT_VERSION}/rms/bin/*.sh \
  && chgrp -R 0 /tibco_home && chmod -R g=u /tibco_home
 
 #Discard intermediate image and just copy the installation to a new image.
@@ -104,6 +104,7 @@ COPY --from=intermediate /tibco_home/rms-seed /opt/tibco/rms-seed
 COPY --from=intermediate /tibco_home/rms-data /opt/tibco/rms-data
 COPY --from=intermediate /tibco_home/maven /opt/maven
 COPY --from=intermediate /tibco_home/run-rms.sh /home/tibco/be/run-rms.sh
+COPY --from=intermediate /tibco_home/run-webstudio.sh /home/tibco/be/run-webstudio.sh
 
 LABEL "TIBCO BusinessEvents Version"=$BE_PRODUCT_VERSION \
       "TIBCO BusinessEvents Docker Image Version"=$BE_PRODUCT_IMAGE_VERSION
@@ -123,14 +124,14 @@ ENV TIBCO_HOME=/opt/tibco \
  JAVA_TOOL_OPTIONS="-Dfile.encoding=UTF8"
 
 RUN ln -s /opt/tibco/be/${BE_SHORT_VERSION} /opt/tibco/be/latest \
- && mkdir -p ${RMS_DATA_DIR} \
- && chgrp -R 0 /opt/tibco/rms-data /opt/tibco/rms-seed && chmod -R g=u /opt/tibco/rms-data /opt/tibco/rms-seed
+ && mkdir -p ${RMS_DATA_DIR} /workspace \
+ && chgrp -R 0 /opt/tibco/rms-data /opt/tibco/rms-seed /workspace && chmod -R g=u /opt/tibco/rms-data /opt/tibco/rms-seed /workspace
 
 # Instance directory: config (incl. secrets), logs, git repos, workspaces, EARs and builds
 VOLUME /opt/tibco/rms-data/be/${BE_SHORT_VERSION}
 
-# RMS HTTP port
-EXPOSE 8081
+# RMS HTTP port and WebStudio port (WebStudio is started with ./run-webstudio.sh instead of the default ./run-rms.sh)
+EXPOSE 8081 3000
 
 WORKDIR /home/tibco/be
 CMD ["./run-rms.sh"]

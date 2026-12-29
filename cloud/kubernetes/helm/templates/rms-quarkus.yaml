@@ -1,0 +1,225 @@
+{{- if include "bechart.rmsQuarkus" . }}
+{{- if not .Values.persistence.scSupportsReadWriteMany }}
+{{- fail "RMS deployments of BE 6.5.0 and above need a storage class with the access mode ReadWriteMany (RMS and WebStudio share the RMS instance directory). Set persistence.scSupportsReadWriteMany=true with such a persistence.storageClass." }}
+{{- end }}
+{{- /*
+  BE 6.5.0 and above RMS deployment: RMS (Quarkus, port 8081) and WebStudio (Theia browser IDE, port 3000) are two
+  Deployments of the same container image. They share the RMS instance directory volume (<release>-rms-data): RMS checks
+  projects out under <instance>/data/workspaces/<user>/<project> and WebStudio opens them from the same path.
+*/}}
+{{- $rmsName := printf "%s-rms" .Release.Name }}
+{{- $wsName := printf "%s-webstudio" .Release.Name }}
+{{- $dataDir := printf "/opt/tibco/rms-data/be/%s" (toString .Values.beShortVersion) }}
+{{- $rmsPort := int (.Values.rms.port | default 8081) }}
+{{- $wsPort := int (.Values.webstudio.port | default 3000) }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $rmsName }}
+spec:
+  replicas: {{ .Values.rms.replicas | default 1 }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      name: {{ $rmsName }}
+  template:
+    metadata:
+      labels:
+        name: {{ $rmsName }}
+    spec:
+{{ include "pullsecrets" $ | trim | indent 6 }}
+      {{- with .Values.rms.podSecurityContext }}
+      securityContext:
+{{ toYaml . | indent 8 }}
+      {{- end }}
+      containers:
+      - name: rms-container
+        image: {{ .Values.image }}
+        imagePullPolicy: {{ .Values.imagePullPolicy }}
+        ports:
+        - containerPort: {{ $rmsPort }}
+{{ include "bechart.rmsQuarkus.envFrom" $ | trim | indent 8 }}
+        env:
+        - name: QUARKUS_HTTP_PORT
+          value: "{{ $rmsPort }}"
+        {{- /* RMS database: the postgresql sub chart (postgresql.enabled) provides the defaults, rms.db values override them */}}
+        {{- $pg := .Values.postgresql.enabled }}
+        {{- $db := .Values.rms.db }}
+        {{- $dbHost := $db.host | default (ternary (printf "%s-postgresql" .Release.Name) "" $pg) }}
+        {{- $dbName := $db.name | default (ternary .Values.postgresql.auth.database "" $pg) }}
+        {{- $dbUser := $db.user | default (ternary .Values.postgresql.auth.username "" $pg) }}
+        {{- $dbPwdName := "" }}
+        {{- $dbPwdKey := "password" }}
+        {{- if and $db.passwordSecret $db.passwordSecret.name }}
+        {{- $dbPwdName = $db.passwordSecret.name }}
+        {{- $dbPwdKey = $db.passwordSecret.key | default "password" }}
+        {{- else if $pg }}
+        {{- $dbPwdName = printf "%s-postgresql" .Release.Name }}
+        {{- end }}
+        {{- if $dbHost }}
+        - name: RMS_DB_HOST
+          value: {{ $dbHost | quote }}
+        {{- end }}
+        {{- if $db.port }}
+        - name: RMS_DB_PORT
+          value: {{ $db.port | quote }}
+        {{- end }}
+        {{- if $dbName }}
+        - name: RMS_DB_NAME
+          value: {{ $dbName | quote }}
+        {{- end }}
+        {{- if $dbUser }}
+        - name: RMS_DB_USER
+          value: {{ $dbUser | quote }}
+        {{- end }}
+        {{- if $db.schema }}
+        - name: RMS_DB_SCHEMA
+          value: {{ $db.schema | quote }}
+        {{- end }}
+        {{- if $dbPwdName }}
+        - name: QUARKUS_DATASOURCE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ $dbPwdName }}
+              key: {{ $dbPwdKey }}
+        {{- end }}
+        {{- with .Values.rms.bootstrapAdminPasswordSecret }}
+        {{- if .name }}
+        - name: RMS_BOOTSTRAP_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: {{ .name }}
+              key: {{ .key | default "password" }}
+        {{- end }}
+        {{- end }}
+        {{- /* TIB_ACTIVATION is the license server URL or the path of the license DIRECTORY (a single file fails with NO_ENTITLEMENT) */}}
+        {{- if .Values.rms.license.value }}
+        - name: TIB_ACTIVATION
+          value: {{ .Values.rms.license.value | quote }}
+        {{- else if .Values.rms.license.secretName }}
+        - name: TIB_ACTIVATION
+          value: {{ .Values.rms.license.mountPath | quote }}
+        {{- end }}
+        {{- /* tra.java.property.TIB_ACTIVATION (values.yaml example) is a legacy property that the Quarkus RMS ignores; use rms.license */}}
+        {{- range $envKey, $envVal := .Values.envVars }}
+        {{- if ne $envKey "tra.java.property.TIB_ACTIVATION" }}
+        - name: "{{ $envKey }}"
+          value: "{{ $envVal }}"
+        {{- end }}
+        {{- end }}
+{{ include "bechart.rmsQuarkus.probes" (dict "Values" $.Values "port" $rmsPort) | trim | indent 8 }}
+{{ include "bechart.resourceLimits" .Values.rms | trim | indent 8 }}
+        volumeMounts:
+        - name: rms-data
+          mountPath: {{ $dataDir }}
+        {{- if .Values.rms.license.secretName }}
+        - name: license
+          mountPath: {{ .Values.rms.license.mountPath }}
+          readOnly: true
+        {{- end }}
+        {{- range $value := .Values.certificatesFromSecrets }}
+        - name: {{ $value.secretName }}
+          mountPath: "/opt/tibco/certs/{{ $value.secretName }}"
+        {{- end }}
+      volumes:
+      - name: rms-data
+        persistentVolumeClaim:
+          claimName: {{ .Release.Name }}-rms-data
+      {{- if .Values.rms.license.secretName }}
+      - name: license
+        secret:
+          secretName: {{ .Values.rms.license.secretName }}
+      {{- end }}
+      {{- range $value := .Values.certificatesFromSecrets }}
+      - name: {{ $value.secretName }}
+        secret:
+          secretName: {{ $value.secretName | quote }}
+      {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $rmsName }}
+spec:
+  ports:
+  - port: {{ $rmsPort }}
+    protocol: TCP
+  selector:
+    name: {{ $rmsName }}
+  type: {{ .Values.rms.service.type }}
+{{- if .Values.webstudio.enabled }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $wsName }}
+spec:
+  replicas: {{ .Values.webstudio.replicas | default 1 }}
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      name: {{ $wsName }}
+  template:
+    metadata:
+      labels:
+        name: {{ $wsName }}
+    spec:
+{{ include "pullsecrets" $ | trim | indent 6 }}
+      {{- with .Values.webstudio.podSecurityContext }}
+      securityContext:
+{{ toYaml . | indent 8 }}
+      {{- end }}
+      containers:
+      - name: webstudio-container
+        image: {{ .Values.image }}
+        imagePullPolicy: {{ .Values.imagePullPolicy }}
+        # WebStudio is shipped in the RMS image and is started by its own script instead of the image's default RMS entrypoint
+        command: ["./run-webstudio.sh"]
+        ports:
+        - containerPort: {{ $wsPort }}
+        env:
+        - name: BE_STUDIO_HOST
+          value: "0.0.0.0"
+        - name: BE_STUDIO_PORT
+          value: "{{ $wsPort }}"
+        - name: BE_STUDIO_DEPLOYMENT
+          value: "shared"
+        - name: BE_RMS_SERVER_URL
+          value: "http://{{ $rmsName }}:{{ $rmsPort }}"
+        {{- range $envKey, $envVal := .Values.webstudio.envVars }}
+        - name: "{{ $envKey }}"
+          value: "{{ $envVal }}"
+        {{- end }}
+{{ include "bechart.rmsQuarkus.probes" (dict "Values" $.Values "port" $wsPort) | trim | indent 8 }}
+{{ include "bechart.resourceLimits" .Values.webstudio | trim | indent 8 }}
+        volumeMounts:
+        - name: rms-data
+          mountPath: {{ $dataDir }}
+        - name: workspace
+          mountPath: /workspace
+        - name: webstudio-home
+          mountPath: /tmp/home
+      volumes:
+      - name: rms-data
+        persistentVolumeClaim:
+          claimName: {{ .Release.Name }}-rms-data
+      - name: workspace
+        emptyDir: {}
+      - name: webstudio-home
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $wsName }}
+spec:
+  ports:
+  - port: {{ $wsPort }}
+    protocol: TCP
+  selector:
+    name: {{ $wsName }}
+  type: {{ .Values.webstudio.service.type }}
+{{- end }}
+{{- end }}

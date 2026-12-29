@@ -231,3 +231,48 @@ nodeAffinity:
 {{ .podAffinity.labelKey}}: {{ .podAffinity.labelvalue }}
 {{- end }}
 {{- end }}
+
+{{/*
+bechart.rmsQuarkus: renders "true" for an RMS deployment (rmsDeployment=true) of BE 6.5.0 and above. From 6.5.0 RMS is a
+Quarkus application (HTTP port 8081, external PostgreSQL) shipped in one image together with WebStudio, so it is deployed
+by rms-quarkus.yaml instead of the agent templates. Renders nothing otherwise.
+*/}}
+{{- define "bechart.rmsQuarkus" -}}
+{{- if and .Values.rmsDeployment (semverCompare ">=6.5.0-0" (printf "%s.0" (toString .Values.beShortVersion))) -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/* Environment shared by the RMS container: GV/env sources, user env vars and the BE_STUDIO/RMS settings are added by the caller. */}}
+{{- define "bechart.rmsQuarkus.envFrom" }}
+{{- if or (not (empty $.Values.envVarsFromConfigMaps)) (not (empty $.Values.envVarsFromSecrets)) (not (empty $.Values.configs)) }}
+envFrom:
+{{- if $.Values.configs }}
+- configMapRef:
+    name: {{ $.Release.Name }}-configmap
+{{- end }}
+{{- range $configMapName := $.Values.envVarsFromConfigMaps }}
+- configMapRef:
+    name: {{ $configMapName }}
+{{- end }}
+{{- range $secretName := $.Values.envVarsFromSecrets }}
+- secretRef:
+    name: {{ $secretName }}
+{{- end }}
+{{- end }}
+{{- end }}
+
+{{- define "bechart.rmsQuarkus.probes" }}
+{{- if eq $.Values.healthcheck.enabled true }}
+livenessProbe:
+  tcpSocket:
+    port: {{ .port }}
+  initialDelaySeconds: {{ $.Values.healthcheck.livenessProbe.initialDelaySeconds }}
+  periodSeconds: {{ $.Values.healthcheck.livenessProbe.periodSeconds }}
+readinessProbe:
+  tcpSocket:
+    port: {{ .port }}
+  initialDelaySeconds: {{ $.Values.healthcheck.readinessProbe.initialDelaySeconds }}
+  periodSeconds: {{ $.Values.healthcheck.readinessProbe.periodSeconds }}
+{{- end }}
+{{- end }}

@@ -11,6 +11,7 @@ bsType: none            # Specify backing store. Valid values: none sharednothin
 enableRMS: false        # set to true, if it is BE app deployment and want to enable hot deployments using RMS
 rmsDeployment: false    # set to true, if it is RMS app deployment
 beShortVersion: 6.1     # Required in case of RMS deployments. It is the BE product short version with which container image is created.
+                        # For rmsDeployment: true with 6.5 or above, RMS is the Quarkus based RMS shipped together with WebStudio in one image (see the rms and webstudio sections below).
 
 # ignitePort: Specify ignite listen ports. Update if you have configured different values in the CDD (ignite configuration -> Listen Port)
 ignitePort:
@@ -323,6 +324,64 @@ persistence:
 
 
 ##################################################
+## RMS and WebStudio (BE 6.5.0 and above)
+##################################################
+
+# Used only when rmsDeployment is true and beShortVersion is 6.5 or above. The RMS image of BE 6.5.0 contains both RMS (Quarkus
+# application, port 8081) and WebStudio (browser IDE, port 3000). The chart deploys them as two Deployments of the same `image`
+# and mounts the same RMS instance directory volume (<release>-rms-data) in both: RMS checks projects out under
+# <instance>/data/workspaces/<user>/<project> and WebStudio opens them from the same path.
+# Needs persistence.scSupportsReadWriteMany=true (see the persistence section). The agents section is not used in this mode.
+rms:
+  replicas: 1                      # Keep 1: the instance directory (git repositories, workspaces, builds) is not shared by several RMS servers
+  port: 8081
+  service:
+    type: ClusterIP                # Supported values: NodePort, LoadBalancer or ClusterIP
+  # PostgreSQL used by RMS: either an external one (set host and passwordSecret below) or the postgresql sub chart (set postgresql.enabled=true,
+  # then host, name, user and the password secret default to the sub chart's service and secret). Values set here override those defaults.
+  db:
+    host:                          # RMS_DB_HOST
+    port: 5432                     # RMS_DB_PORT
+    name: rms                      # RMS_DB_NAME
+    user: rms                      # RMS_DB_USER
+    schema:                        # RMS_DB_SCHEMA
+    passwordSecret:                # Secret holding the DB password. It is passed as QUARKUS_DATASOURCE_PASSWORD
+      name:
+      key: password
+  # bootstrapAdminPasswordSecret: Secret holding the password of the initial admin user (RMS_BOOTSTRAP_ADMIN_PASSWORD). If not set the RMS default is used
+  bootstrapAdminPasswordSecret:
+    name:
+    key: password
+  # license: TIB_ACTIVATION of the RMS container. Either set value (license server URL or a license DIRECTORY path inside the container),
+  # or secretName: a Secret whose keys are the license files; it is mounted as a directory at mountPath and TIB_ACTIVATION points to it.
+  # Note: TIB_ACTIVATION must be a directory, a single license file fails with NO_ENTITLEMENT.
+  license:
+    value:
+    secretName:
+    mountPath: /licenses
+  podSecurityContext: {}           # Ex: { fsGroup: 0 }. The volume has to be writable by the container user
+  resources:
+    memoryRequest: 2Gi
+    memoryLimit: 4Gi
+    cpuRequest: 1
+    cpuLimit: 2
+
+webstudio:
+  enabled: true                    # Set to false to deploy RMS without WebStudio
+  replicas: 1
+  port: 3000
+  service:
+    type: ClusterIP                # WebStudio gives access to a terminal and the file system. Keep ClusterIP and publish it only behind an authenticating ingress/proxy
+  envVars: {}                      # Additional environment variables of the WebStudio container (Ex: BE_STUDIO_LOG_LEVEL: debug)
+  podSecurityContext: {}
+  resources:
+    memoryRequest: 1Gi
+    memoryLimit: 2Gi
+    cpuRequest: 0.5
+    cpuLimit: 2
+
+
+##################################################
 ## mysql subchat specific section
 ##################################################
 
@@ -341,6 +400,36 @@ mysql:
     rootPassword: password12
     database: BE_DATABASE  #database name
 
+
+# Custom values for the PostgreSQL chart used by RMS (BE 6.5.0 and above). Set enabled to true to deploy it with the release.
+# Like the mysql block above, the chart is run with the official image (postgres) instead of the Bitnami one, whose tags are no longer
+# published. The extra settings below adapt the Bitnami chart to the official image (user id 999, POSTGRES_DB, writable root filesystem).
+postgresql:
+  enabled: false              # use true to deploy PostgreSQL for RMS (rmsDeployment true and beShortVersion 6.5 or above)
+  global:
+    security:
+      allowInsecureImages: true  # needed because the image below is not from the chart's default repository
+  image:
+    registry: docker.io
+    repository: postgres
+    tag: "16"
+  auth:
+    username: rms
+    password: password12      # CHANGE this. The chart stores it in the secret <release>-postgresql (key: password), which RMS reads
+    database: rms
+  primary:
+    extraEnvVars:
+      - name: POSTGRES_DB     # the official image creates this database on first start (the chart only sets POSTGRES_DATABASE)
+        value: rms            # keep the same as auth.database
+    podSecurityContext:
+      fsGroup: 999
+    containerSecurityContext:
+      runAsUser: 999
+      runAsGroup: 999
+      readOnlyRootFilesystem: false
+    persistence:
+      enabled: false          # set true (and a storageClass) to keep the RMS data across pod restarts
+      # storageClass: "-"
 
 ##################################################
 ## Metrics (influx, liveview, grafana) related
