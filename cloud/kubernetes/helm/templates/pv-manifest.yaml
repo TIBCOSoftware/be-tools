@@ -4,10 +4,12 @@
 {{- if or (and (eq $vName "data-store") (eq $.Values.bsType "sharednothing")) (and (eq $vName "logs") $.Values.persistence.logs) (and (eq $vName "rms-shared") $.Values.rmsDeployment (not $rmsQ)) (and (eq $vName "rms-security") $.Values.persistence.rmsWebstudio $.Values.rmsDeployment (not $rmsQ)) (and (eq $vName "rms-webstudio") $.Values.persistence.rmsWebstudio $.Values.rmsDeployment (not $rmsQ)) (and (eq $vName "rms-data") $rmsQ) }}
 {{- /* rms-data (BE 6.5.0 and above) is backed by its own directory <namespace>/<release>/rms-data per release (separate path components, so that no two releases can map to the same directory): it holds RMS's git repositories, workspaces and signing/encryption keys, so releases must not share it */}}
 {{- $dir := ternary (printf "%s/%s/rms-data" $.Release.Namespace $.Release.Name) $vName (eq $vName "rms-data") }}
+{{- /* PersistentVolumes are cluster-scoped: the rms-data PV name carries the namespace as <namespace>.<release>-rms-data (a namespace cannot contain a dot, so the first dot splits the two unambiguously). The claim keeps its namespaced name <release>-rms-data and binds through claimRef. */ -}}
+{{- $pvName := ternary (printf "%s.%s-rms-data" $.Release.Namespace $.Release.Name) (printf "%s-%s" $.Release.Name $vName) (eq $vName "rms-data") }}
 apiVersion: v1
 kind: PersistentVolume
 metadata:
-  name: {{ $.Release.Name }}-{{ $vName }}  
+  name: {{ $pvName }}  
   annotations:
     "helm.sh/resource-policy": keep
 spec:
