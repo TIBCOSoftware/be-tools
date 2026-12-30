@@ -309,6 +309,8 @@ persistence:
   # |--rms-shared       -> Required in case of RMS deployents
   # |--rms-security     -> Required in case of RMS deployents
   # |--rms-webstudio    -> Required in case of RMS deployents
+  # |--<namespace>-<release>-rms-data -> Required in case of RMS deployments of BE 6.5.0 and above (one directory per release, because it
+  #                                      holds the RMS git repositories, workspaces and signing keys; for example default-myrms-rms-data)
   #
   # Dont add trailing slash ('/') at the end of the path. Valid paths:
   # ""              ->  To represent root folder
