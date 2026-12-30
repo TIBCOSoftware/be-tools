@@ -2,8 +2,8 @@
 {{- $rmsQ := include "bechart.rmsQuarkus" . }}
 {{- range $i, $vName := tuple "data-store" "logs" "rms-shared" "rms-security" "rms-webstudio" "rms-data" }}
 {{- if or (and (eq $vName "data-store") (eq $.Values.bsType "sharednothing")) (and (eq $vName "logs") $.Values.persistence.logs) (and (eq $vName "rms-shared") $.Values.rmsDeployment (not $rmsQ)) (and (eq $vName "rms-security") $.Values.persistence.rmsWebstudio $.Values.rmsDeployment (not $rmsQ)) (and (eq $vName "rms-webstudio") $.Values.persistence.rmsWebstudio $.Values.rmsDeployment (not $rmsQ)) (and (eq $vName "rms-data") $rmsQ) }}
-{{- /* rms-data (BE 6.5.0 and above) is backed by its own directory per release: it holds RMS's git repositories, workspaces and signing/encryption keys, so releases must not share it */}}
-{{- $dir := ternary (printf "%s-%s-rms-data" $.Release.Namespace $.Release.Name) $vName (eq $vName "rms-data") }}
+{{- /* rms-data (BE 6.5.0 and above) is backed by its own directory <namespace>/<release>/rms-data per release (separate path components, so that no two releases can map to the same directory): it holds RMS's git repositories, workspaces and signing/encryption keys, so releases must not share it */}}
+{{- $dir := ternary (printf "%s/%s/rms-data" $.Release.Namespace $.Release.Name) $vName (eq $vName "rms-data") }}
 apiVersion: v1
 kind: PersistentVolume
 metadata:
