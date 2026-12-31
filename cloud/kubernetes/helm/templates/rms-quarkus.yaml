@@ -102,6 +102,11 @@ spec:
         - name: TIB_ACTIVATION
           value: {{ .Values.rms.license.mountPath | quote }}
         {{- end }}
+        {{- /* RMS only accepts browser requests from the origins in quarkus.http.cors.origins (default http://localhost:3000); any other origin gets a 403 */}}
+        {{- if .Values.rms.corsOrigins }}
+        - name: QUARKUS_HTTP_CORS_ORIGINS
+          value: {{ .Values.rms.corsOrigins | quote }}
+        {{- end }}
         {{- /* tra.java.property.TIB_ACTIVATION (values.yaml example) is a legacy property that the Quarkus RMS ignores; use rms.license */}}
         {{- range $envKey, $envVal := .Values.envVars }}
         {{- if ne $envKey "tra.java.property.TIB_ACTIVATION" }}

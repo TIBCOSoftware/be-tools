@@ -35,6 +35,24 @@ spec:
 {{ include "becharts.antiaffinity" $agent | trim | indent 8 }}
 {{ include "becharts.affinity" $agent | trim | indent 8 }}
 {{- end }}
+      {{- if and $.Values.rmsDeployment $.Values.persistence.rmsWebstudio (not (include "bechart.rmsQuarkus" $)) }}
+      {{- /* The RMS volumes are mounted over directories that the image fills (users.pwd, jaas-config.config and the keystores under config/security, the shipped WebStudio example project), which hides them. Docker seeds a new volume from the image; Kubernetes does not. Seed the volumes once from the image: existing files are never overwritten. */}}
+      initContainers:
+      - name: seed-rms-volumes
+        image: {{ $.Values.image }}
+        imagePullPolicy: {{ $.Values.imagePullPolicy }}
+        command:
+        - sh
+        - -c
+        - >-
+          cp -rn /opt/tibco/be/{{ $.Values.beShortVersion }}/rms/config/security/. /seed/security/ &&
+          cp -rn /opt/tibco/be/{{ $.Values.beShortVersion }}/examples/standard/WebStudio/. /seed/webstudio/
+        volumeMounts:
+        - name: rms-security
+          mountPath: /seed/security
+        - name: rms-webstudio
+          mountPath: /seed/webstudio
+      {{- end }}
       containers:
       - name: {{ $agent.name }}-container
         image: {{ $.Values.image }}

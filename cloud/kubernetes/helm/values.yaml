@@ -362,6 +362,10 @@ rms:
     secretName:
     mountPath: /licenses
   podSecurityContext: {}           # Ex: { fsGroup: 0 }. The volume has to be writable by the container user
+  # corsOrigins: browser origin(s) (scheme://host:port, comma separated) allowed to call RMS. RMS answers 403 to any other origin. When empty the
+  # RMS default http://localhost:3000 applies, i.e. WebStudio only works when it is opened on port 3000 (kubectl port-forward svc/<release>-webstudio 3000).
+  # Set it to the address users open WebStudio on, Ex: "http://localhost:30460" for a NodePort or "https://webstudio.example.com" for an ingress.
+  corsOrigins:
   resources:
     memoryRequest: 2Gi
     memoryLimit: 4Gi

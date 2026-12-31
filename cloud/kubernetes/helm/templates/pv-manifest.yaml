@@ -21,7 +21,7 @@ spec:
   persistentVolumeReclaimPolicy: Retain
 {{ include "bechart.storageclass" $ | trim | indent 2 }}
   claimRef:
-    namespace: {{ ternary $.Release.Namespace "default" (eq $vName "rms-data") }}
+    namespace: {{ $.Release.Namespace }}
     name: {{ $.Release.Name }}-{{ $vName }} 
 {{- if eq $.Values.cpType "minikube" }}
   hostPath:
