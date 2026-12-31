@@ -1,3 +1,4 @@
+{{- if not (include "bechart.rmsQuarkus" .) }}
 {{- range $i, $agent := .Values.agents }}
 {{- if gt (int $agent.replicas) 0 }}
 {{- if $agent.hpa }}
@@ -32,6 +33,7 @@ spec:
         averageUtilization: {{ $agent.hpa.memoryMetric.averageUtilizationPercentage }}
 {{- end }}
 ---
+{{- end }}
 {{- end }}
 {{- end }}
 {{- end }}

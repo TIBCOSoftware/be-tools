@@ -2,7 +2,7 @@
 # This file is subject to the license terms contained in the license file that is distributed with this file.
 #
 # Stages c:\_tibco for the Quarkus RMS image (BE 6.5.0 and above): only the BE runtime jars, the Studio decision table
-# plugins, the RMS product and the BE maven plugin repository, the bundled JRE, and the installer-written instance
+# plugins, the RMS product, WebStudio (the Theia based browser IDE) and the BE maven plugin repository, the bundled JRE, and the installer-written instance
 # configuration as the seed of the instance directory.
 $ErrorActionPreference = 'Stop'
 
@@ -13,7 +13,7 @@ $beDst = "$dst\be\$short"
 
 New-Item -ItemType Directory -Force -Path $beDst, "$dst\rms-seed" | Out-Null
 
-foreach ($d in 'bin', 'lib', 'rms', 'studio', 'maven', 'hotfix', 'eclipse-platform') {
+foreach ($d in 'bin', 'lib', 'rms', 'webstudio', 'studio', 'maven', 'hotfix', 'eclipse-platform') {
     if (Test-Path "$beSrc\$d") { Copy-Item -Path "$beSrc\$d" -Destination $beDst -Recurse }
 }
 
@@ -60,7 +60,7 @@ if ($inst) {
 
 if ($useOpenJdk) {
     # Installer-written scripts and properties reference tibcojre64; point them at the OpenJDK directory.
-    Get-ChildItem -Path $beDst, $seedCfg -Recurse -File -Include *.bat, *.cmd, *.tra, *.properties, *.ps1 |
+    Get-ChildItem -Path $beDst, $seedCfg -Recurse -File -Include *.bat, *.cmd, *.tra, *.properties, *.ps1, *.env |
         Where-Object { Select-String -Path $_.FullName -SimpleMatch 'tibcojre64' -Quiet } |
         ForEach-Object {
             $c = [System.IO.File]::ReadAllText($_.FullName)

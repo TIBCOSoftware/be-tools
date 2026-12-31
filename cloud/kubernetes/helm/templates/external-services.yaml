@@ -1,3 +1,4 @@
+{{- if not (include "bechart.rmsQuarkus" .) }}
 {{- range $i, $agent := .Values.agents }}
 {{- range $j, $service := $agent.expose }}
 apiVersion: v1
@@ -12,5 +13,6 @@ spec:
     name: {{ $.Release.Name }}-{{ $agent.name }}
   type: {{ $service.type }}
 ---
+{{- end }}
 {{- end }}
 {{- end }}

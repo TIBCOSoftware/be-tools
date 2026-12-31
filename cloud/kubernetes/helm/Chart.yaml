@@ -22,6 +22,13 @@ dependencies:
     condition: mysql.enabled
     tags:
       - database
+  - name: postgresql
+    version: 16.2.1
+    repository: https://charts.bitnami.com/bitnami
+    alias: postgresql
+    condition: postgresql.enabled
+    tags:
+      - database
   - name: influxdb
     version: 4.8.4
     repository: https://helm.influxdata.com/   

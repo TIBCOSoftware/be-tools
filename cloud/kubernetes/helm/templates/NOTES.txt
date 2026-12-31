@@ -10,6 +10,20 @@ Hot deployments:           {{ if .Values.enableRMS }}enabled{{ else }}not enable
 This is a RMS deployment:  {{ if .Values.rmsDeployment }}yes{{ else }}no{{ end }}
 HAWK Micro Agent           {{ if .Values.oihr.enabled }}enabled{{ else }}not enabled{{ end }}
 
+{{- if include "bechart.rmsQuarkus" . }}
+RMS (BE {{ .Values.beShortVersion }}) service:      {{ .Release.Name }}-rms (port {{ .Values.rms.port | default 8081 }})
+{{- if .Values.webstudio.enabled }}
+WebStudio service:         {{ .Release.Name }}-webstudio (port {{ .Values.webstudio.port | default 3000 }})
+{{- end }}
+Shared RMS instance directory volume: {{ .Release.Name }}-rms-data
+
+To reach them from your machine (service type ClusterIP):
+  kubectl port-forward svc/{{ .Release.Name }}-rms {{ .Values.rms.port | default 8081 }}
+{{- if .Values.webstudio.enabled }}
+  kubectl port-forward svc/{{ .Release.Name }}-webstudio {{ .Values.webstudio.port | default 3000 }}
+  Then open http://localhost:{{ .Values.webstudio.port | default 3000 }} and sign in with your RMS user.
+{{- end }}
+{{- else }}
 Following services have been exposed for external access:
 {{- if .Values.apispecservice.enabled }}
   Service name: {{ .Release.Name }}-apispec-service
@@ -80,3 +94,4 @@ Following services have been exposed for JMX based management and monitoring of 
   1. Add "127.0.0.1 {{$fqdn}}" to your local "/etc/hosts" file.
   2. kubectl port-forward svc/{{$serviceName}} 5555
   3. Use URL "{{$fqdn}}:5555" to connect using "jconsole"
+{{- end }}
